@@ -55,7 +55,7 @@ function next(def, rt) {
 function openMarket(def, rt, i, s) {
   const x = getScn(rt, i, def), p = Object.fromEntries(Object.entries(x.series).map(([k, c]) => [k, String(c[x.warm - 1].c)]));
   const a = resolve(s.acct || {}, rt.vars), hold = Object.fromEntries(Object.entries(a.hold || {}).map(([k, q]) => [k, String(q)]));
-  rt.mkt = { src: i, bar: 0, cmds: [], acct: createAccount({ id: 'mission', cash: String(a.cash ?? 10000), time: x.series[Object.keys(x.series)[0]][x.warm - 1].t, config: { maxLeverage: a.lev ?? 20 }, holdings: hold, prices: p }).state };
+  rt.mkt = { src: i, bar: 0, cmds: [], buys: { q: 0, c: 0 }, syms: [], slip: [], acct: createAccount({ id: 'mission', cash: String(a.cash ?? 10000), time: x.series[Object.keys(x.series)[0]][x.warm - 1].t, config: { maxLeverage: a.lev ?? 20 }, holdings: hold, prices: p }).state };
   rt.mkt.init = rt.mkt.acct;
 }
 const quotesAt = (x, bar) => Object.fromEntries(Object.entries(x.series).map(([k, c]) => [k, { price: c[x.warm + bar - 1].c, ...x.env[x.warm + bar - 1][k] }]));
@@ -65,12 +65,14 @@ const untilOf = (s, x) => Math.min(s.until ?? total(x), total(x));
 
 export function marketMetrics(acct, x, bar) {
   const w = view(acct, quotesAt(x, bar)), S = w.stats, syms = Object.keys(x.series), hold = syms.reduce((t, k) => t + x.series[k][x.warm + bar - 1].c / x.series[k][x.warm - 1].c - 1, 0) / syms.length;
+  const basket = Array.from({ length: bar + 1 }, (_, i) => syms.reduce((t, k) => t + x.series[k][x.warm + i - 1].c / x.series[k][x.warm - 1].c, 0) / syms.length);
   const last = {}, qty = {}, weight = {}; for (const k of syms) { last[k] = x.series[k][x.warm + bar - 1].c; const a = w.assets.find(z => z.asset === k); qty[k] = a ? Number(a.qty) : 0; weight[k] = a ? a.weight : 0; }
-  return { ret: w.ret, pnl: w.pnl, equity: w.equity, dd: w.maxDD, fees: w.fees, funding: w.funding, trades: S.trades, wins: S.wins, risk: S.maxRisk, lev: S.maxLev, liq: S.liquidations, conc: S.maxConc, minCash: S.minCash, cash: w.equity ? w.cash / w.equity : 0, cover: S.exposed ? S.protected / S.exposed : 0, exposed: S.bars ? S.exposed / S.bars : 0, stops: S.stops, limits: S.limits, cancels: S.cancels, open: w.positions.length, orders: w.orders.length, hold, last, qty, weight, pf: S.grossLoss ? S.grossWin / S.grossLoss : S.grossWin ? 99 : 0 };
+  return { ret: w.ret, pnl: w.pnl, equity: w.equity, dd: w.maxDD, fees: w.fees, funding: w.funding, trades: S.trades, wins: S.wins, risk: S.maxRisk, lev: S.maxLev, liq: S.liquidations, conc: S.maxConc, minCash: S.minCash, cash: w.equity ? w.cash / w.equity : 0, cover: S.exposed ? S.protected / S.exposed : 0, exposed: S.bars ? S.exposed / S.bars : 0, stops: S.stops, limits: S.limits, cancels: S.cancels, open: w.positions.length, orders: w.orders.length, hold, holdDD: I.maxDrawdown(basket), last, qty, weight, pf: S.grossLoss ? S.grossWin / S.grossLoss : S.grossWin ? 99 : 0 };
 }
+const noteFills = (rt, fills) => { for (const f of fills) if (!rt.mkt.syms.includes(f.sym)) rt.mkt.syms.push(f.sym); for (const f of fills) if (f.side === 'buy') { rt.mkt.buys.q += Number(f.qty); rt.mkt.buys.c += Number(f.qty) * Number(f.price); } };
 function stepBars(rt, x, n, evs) {
   const bars = []; for (let k = 0; k < n; k++) bars.push(barAt(x, rt.mkt.bar + k));
-  const r = advance(rt.mkt.acct, bars); rt.mkt.acct = r.state; rt.mkt.bar += n; evs.push(...r.events.map(e => ({ type: e.type, text: e.text }))); return r;
+  const r = advance(rt.mkt.acct, bars); rt.mkt.acct = r.state; rt.mkt.bar += n; noteFills(rt, r.fills); evs.push(...r.events.map(e => ({ type: e.type, text: e.text }))); return r;
 }
 /** Re-run the same market with altered decisions. Hypothetical by construction. */
 export function counterfactuals(rt, x) {
@@ -93,7 +95,7 @@ const score = (s, rt, frac) => { const of = s.w ?? 1; if (of) rt.scores.push({ i
 const tone = f => (f >= 0.85 ? 'good' : f >= 0.45 ? 'part' : 'bad');
 const setVars = (rt, set) => { for (const [k, e] of Object.entries(set || {})) rt.vars[k] = evaluate(e, rt.vars); };
 function finishMarket(s, rt, x) {
-  const m = marketMetrics(rt.mkt.acct, x, rt.mkt.bar), vars = { m, last: m.last }; rt.vars.m = m;
+  const m = marketMetrics(rt.mkt.acct, x, rt.mkt.bar), B = rt.mkt.buys, vars = { m, last: m.last, opened: rt.mkt.syms.length, spent: B.c, avgPx: B.q ? B.c / B.q : 0, avgSlip: rt.mkt.slip.length ? I.mean(rt.mkt.slip) : 0 }; rt.vars.m = m;
   for (const f of s.fail || []) if (evaluate(f.if, { ...rt.vars, ...vars })) { rt.failed = tpl(f.t, rt.vars); }
   const g = grade(s, rt, s.goals || [], vars); setVars(rt, s.set);
   return { tone: rt.failed ? 'bad' : tone(g.frac), title: rt.failed || (g.frac >= 0.85 ? 'Objectives met' : 'Some objectives were missed'), items: g.items, why: tpl(s.why || '', rt.vars), metrics: m, cf: s.cont || s.until ? null : counterfactuals(rt, x) };
@@ -194,7 +196,7 @@ export function act(def, rt, a, ctx = {}) {
         const n = a.type === 'finish' ? lim - rt.mkt.bar : clamp(Math.floor(Number(a.bars) || 1), 1, 24); stepBars(rt, x, Math.min(n, lim - rt.mkt.bar), evs); st.evs = [...st.evs, ...evs].slice(-30);
         if (rt.mkt.bar >= lim || rt.mkt.acct.stats.liquidations && s.stopOnLiq) return end({ ...finishMarket(s, rt, x), events: evs }); return { rt, feedback: evs.length ? { live: true, tone: evs.some(e => /LIQ|stop/.test(e.type + e.text)) ? 'bad' : 'good', events: evs } : null };
       }
-      if (a.type === 'order') { const c = a.cmd || {}, kind = c.type === 'futures' || c.type === 'close' || c.type === 'exits' || c.type === 'margin' ? 'futures' : c.type; const allow = s.allow || ['market']; if (['transfer', 'stake', 'unstake'].includes(c.type) || (kind !== 'cancel' && !allow.includes(kind === 'bracket' ? 'stop' : kind))) bad('That order type is not available in this mission.'); if (c.sym && !x.series[c.sym]) bad('Unknown asset.'); const r = execute(rt.mkt.acct, c, { time: rt.mkt.acct.time, quotes: quotesAt(x, rt.mkt.bar) }); rt.mkt.acct = r.state; rt.mkt.cmds.push({ bar: rt.mkt.bar, cmd: c }); st.evs = [...st.evs, ...r.events.map(e => ({ type: e.type, text: e.text }))].slice(-30); return { rt, feedback: { live: true, tone: 'good', title: 'Order accepted', events: r.events, fills: r.fills } }; }
+      if (a.type === 'order') { const c = a.cmd || {}, kind = c.type === 'futures' || c.type === 'close' || c.type === 'exits' || c.type === 'margin' ? 'futures' : c.type; const allow = s.allow || ['market']; if (['transfer', 'stake', 'unstake'].includes(c.type) || (kind !== 'cancel' && !allow.includes(kind === 'bracket' ? 'stop' : kind))) bad('That order type is not available in this mission.'); if (c.sym && !x.series[c.sym]) bad('Unknown asset.'); const r = execute(rt.mkt.acct, c, { time: rt.mkt.acct.time, quotes: quotesAt(x, rt.mkt.bar) }); rt.mkt.acct = r.state; noteFills(rt, r.fills); if (r.result?.slippageBps !== undefined) rt.mkt.slip.push(r.result.slippageBps); rt.mkt.cmds.push({ bar: rt.mkt.bar, cmd: c }); st.evs = [...st.evs, ...r.events.map(e => ({ type: e.type, text: e.text }))].slice(-30); return { rt, feedback: { live: true, tone: 'good', title: 'Order accepted', events: r.events, fills: r.fills } }; }
       return bad('Unknown action.');
     }
     default: return bad('Unknown step.');

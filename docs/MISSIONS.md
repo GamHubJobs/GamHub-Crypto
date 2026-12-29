@@ -1,12 +1,12 @@
 # Writing missions
 
-A mission is plain data. Built-in ones are in `src/content/w01.js` to `w10.js` and `extra.js`. Administrators can edit them, or add new ones, as JSON in **Admin > Missions**. Saving checks the mission, and publishing makes it live within about 20 seconds.
+A mission is plain data. Built-in ones are in `src/content/w01.js` to `w10.js`, `ch2a.js` and `ch2b.js` (second chapters), and `extra.js`. Administrators can edit them, or add new ones, as JSON in **Admin > Missions**. Saving checks the mission, and publishing makes it live within about 20 seconds.
 
 ## Outline
 
 ```json
 {
-  "id": "w1-10", "world": 1, "level": 10, "stage": "practice",
+  "id": "w1-20", "world": 1, "level": 20, "stage": "practice",
   "title": "Size a first purchase", "desc": "Keep one trade small.",
   "difficulty": 2, "minutes": 4,
   "skills": ["risk"], "objectives": ["Limit one position to a share of the account"],

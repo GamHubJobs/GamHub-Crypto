@@ -32,7 +32,7 @@ export function gates(best) { return Object.fromEntries(Object.entries(GATES).ma
 
 export function worldMap(missions, best, now, attempts = {}) {
   const title = id => missions.find(m => m.id === id)?.title || id;
-  const node = m => { const a = access(m, best, now, title); return { id: m.id, level: m.level, title: m.title, desc: m.desc, stage: m.stage, difficulty: m.difficulty, minutes: m.minutes, skills: m.skills, state: a.state, why: a.why, stars: best[m.id]?.stars || 0, xp: xpFor(m, 3), active: !!attempts[m.id], boss: m.stage === 'boss' || m.stage === 'capstone' }; };
+  const node = m => { const a = access(m, best, now, title); return { id: m.id, level: m.level, chapter: m.chapter || 1, title: m.title, desc: m.desc, stage: m.stage, difficulty: m.difficulty, minutes: m.minutes, skills: m.skills, state: a.state, why: a.why, stars: best[m.id]?.stars || 0, xp: xpFor(m, 3), active: !!attempts[m.id], boss: m.stage === 'boss' || m.stage === 'capstone' }; };
   const worlds = WORLDS.map(w => { const nodes = missions.filter(m => m.world === w.id).sort((a, b) => a.level - b.level).map(node), done = nodes.filter(n => n.state === 'done').length, open = w.requires.every(r => passed(best, r)); return { id: w.id, name: w.name, blurb: w.blurb, needs: w.needs, open, done, total: nodes.length, stars: nodes.reduce((t, n) => t + n.stars, 0), nodes }; });
   const extras = missions.filter(m => !m.world && ['campaign', 'behaviour', 'season', 'hidden'].includes(m.group)).filter(m => (m.group !== 'hidden' || access(m, best, now).state !== 'locked') && inSeason(m, now)).map(m => ({ ...node(m), group: m.group }));
   return { worlds, extras };
@@ -74,7 +74,8 @@ export function recommend(missions, best, attempts, now, limit = 3) {
   const open = missions.filter(m => m.group !== 'event' && access(m, best, now).state !== 'locked'), out = [], add = (m, why, kind) => { if (m && out.length < limit && !out.some(x => x.id === m.id)) out.push({ id: m.id, title: m.title, world: m.world, level: m.level, minutes: m.minutes, difficulty: m.difficulty, why, kind }); };
   const recent = attempts.slice(0, 12), fail = recent.find(a => !a.stars && !passed(best, a.mission)); if (fail) add(open.find(m => m.id === fail.mission), 'You did not pass this one yet. It will have new numbers this time.', 'retry');
   const sk = skills(missions, attempts), weak = Object.values(sk).filter(s => s.level && s.avg < 0.7).sort((a, b) => a.avg - b.avg)[0];
-  const next = open.filter(m => m.world && !passed(best, m.id)).sort((a, b) => a.world - b.world || a.level - b.level);
+  // Second chapters go deeper into a world that is already passed, so new worlds come first.
+  const next = open.filter(m => m.world && !passed(best, m.id)).sort((a, b) => (a.chapter || 1) - (b.chapter || 1) || a.world - b.world || a.level - b.level);
   add(next[0], next[0]?.level === 1 ? 'Start of a new world.' : 'Next on your path.', 'path');
   if (weak) add(open.filter(m => m.skills.includes(weak.id) && (best[m.id]?.stars || 0) < 3).sort((a, b) => (best[a.id]?.stars || 0) - (best[b.id]?.stars || 0))[0], `${weak.name} is your weakest area right now (${Math.round(weak.avg * 100)}% average).`, 'weak');
   const other = next.find(m => m.world !== next[0]?.world); add(other, other && `Opens a different track: ${WORLDS[other.world - 1].name}.`, 'branch');

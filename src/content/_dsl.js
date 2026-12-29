@@ -12,3 +12,5 @@ export const world = (n, list) => list.map(([stage, title, desc, meta, steps], i
   id: `w${n}-${String(i + 1).padStart(2, '0')}`, world: n, level: i + 1, stage, title, desc, difficulty: meta.d, minutes: meta.min || 5, skills: meta.sk, objectives: meta.obj,
   requires: meta.only || [...(i ? [`w${n}-${String(i).padStart(2, '0')}`] : []), ...(meta.req || [])], ...(meta.p && { params: meta.p }), ...(meta.dv && { derive: meta.dv }), ...(meta.stars && { stars: meta.stars }), recap: meta.recap || '', steps,
 }));
+/** Extra levels for a world, numbered from `start`. The first one opens after `after`. */
+export const chapter = (n, start, after, list) => { const id = i => `w${n}-${String(start + i).padStart(2, '0')}`; return world(n, list).map((m, i) => ({ ...m, id: id(i), level: start + i, chapter: 2, requires: i ? [id(i - 1)] : after })); };

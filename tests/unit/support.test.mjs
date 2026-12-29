@@ -57,3 +57,18 @@ test('tokens: only valid, current ones from this project are accepted', async ()
 test('stored AI keys are bound to one user and one secret', () => { const a = vault('one'), x = a.seal('sk-ant-secret', 'user1'); assert.ok(!x.includes('sk-ant')); assert.equal(a.open(x, 'user1'), 'sk-ant-secret'); assert.throws(() => a.open(x, 'user2')); assert.throws(() => vault('two').open(x, 'user1')); assert.notEqual(x, a.seal('sk-ant-secret', 'user1')); });
 test('templates escape text and write boolean attributes in words', () => { assert.equal(html`<a b="${false}" c="${true}">${'<i>"&'}${false}${null}</a>`.s, '<a b="false" c="true">&lt;i&gt;&quot;&amp;</a>'); });
 test('the build refuses a service-role key before writing anything', async () => { const jwt = 'x.' + Buffer.from('{"role":"service_role"}').toString('base64url') + '.y'; for (const key of [jwt, 'sb_secret_abc']) await assert.rejects(bundle({ outdir: '/nonexistent/never', url: 'https://p.supabase.co', key }), /secret/); });
+
+test('second chapters never come before a new world', () => {
+  const best = Object.fromEntries(MISSIONS.filter(m => m.world === 1 && !m.chapter).map(m => [m.id, { stars: 3, score: 1 }]));
+  const recs = P.recommend(MISSIONS, best, [], 1.8e9, 5), path = recs.filter(r => r.kind === 'path');
+  assert.equal(path[0].world, 2);
+  const open = P.worldMap(MISSIONS, best, 1.8e9).worlds[0].nodes.find(n => n.state === 'open');
+  assert.equal(open.id, 'w1-10');
+  assert.equal(open.chapter, 2);
+});
+
+test('a margin alert appears when a position nears liquidation, not when it opens', async () => {
+  const { holdings } = await import('../../src/client/components/desk.js');
+  const at = (leverage, liqDistance) => String(holdings({ assets: [], orders: [], positions: [{ sym: 'BTC', side: 'long', leverage, mode: 'isolated', notional: 1000, entry: '60000', mark: 60000, liq: 57000, liqDistance, upnl: 0, roe: 0 }] }));
+  for (const [lev, open, near] of [[20, 0.045, 0.02], [10, 0.095, 0.04], [2, 0.49, 0.2]]) { assert.doesNotMatch(at(lev, open), /close to liquidation/); assert.match(at(lev, near), /role="alert"[^]*close to liquidation/); }
+});

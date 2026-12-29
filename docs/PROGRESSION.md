@@ -23,6 +23,8 @@ All of this is decided on the server from recorded attempts.
 | 9 Automation & Quant | World 3 boss, World 6 level 4 |
 | 10 Professional Mastery | Each capstone has its own list |
 
+**Second chapters.** Worlds 1 to 9 continue past their boss with four or five deeper levels and a second boss. No later world needs them, and recommendations put a new world first.
+
 Tools open the same way. For example, spot trading on the main account needs the first mission. The list is `GATES` in `src/content/worlds.js`, and it is enforced on the server.
 
 **Skill levels.** Quizzes alone cannot go past *Exposure*.

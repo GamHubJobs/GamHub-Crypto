@@ -326,7 +326,7 @@ export function open(state, ctx) {
       const cap = k.v ? div(mul(d(k.v), c), d(10)) : null; // a resting order can take at most 10% of the bar's volume
       ctx.quotes[sym] = near(sym, s(c));
       for (const ord of [...st.orders]) {
-        if (ord.sym !== sym || ord.created >= time) continue;
+        if (ord.sym !== sym || ord.created >= time || ord.created > k.t) continue; // never fill on prices from before the order existed
         if (ord.market === 'futures') {
           const px = d(ord.price); if (ord.side === 'long' ? l > px : h < px) continue;
           release(ord); st.orders = st.orders.filter(x => x !== ord);
@@ -358,7 +358,7 @@ export function open(state, ctx) {
           event(hitSl ? 'stop_loss' : 'take_profit', `${sym} ${hitSl ? 'stop-loss' : 'take-profit'} executed at $${num(px).toLocaleString('en-US', { maximumFractionDigits: 6 })}: ${num(r.pnl) >= 0 ? '+' : '-'}$${Math.abs(num(r.pnl)).toFixed(2)}.${hitSl && o < sl ? ' Price gapped below your stop, so the fill was worse than the stop price.' : ''}`, { sym, pnl: num(r.pnl) });
         }
       }
-      const p = st.positions[sym];
+      const p = st.positions[sym]?.opened > k.t ? null : st.positions[sym];
       if (p) {
         const long = p.side === 'long', liq = liqPrice(p), sl = p.sl ? d(p.sl) : null, tp = p.tp ? d(p.tp) : null;
         const past = (px, lvl) => (long ? px <= lvl : px >= lvl), adverse = long ? l : h, favour = long ? h : l, out = long ? 'sell' : 'buy';

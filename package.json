@@ -16,6 +16,7 @@
     "test:e2e": "npm run build && node scripts/with-postgres.mjs node tests/e2e/run.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@supabase/auth-js": "^2.121.0",
     "lightweight-charts": "^5.4.0",
     "pg": "^8.23.1"

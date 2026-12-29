@@ -74,7 +74,7 @@ Version 1.0.0, 29 December 2026. This compares the product with the original bri
 |---|---|
 | Unit tests | 47 of 47 |
 | Integration tests, real PostgreSQL | 21 of 21 |
-| Browser tests | 16 of 16, including every non-event mission played through the interface |
+| Browser tests | 17 of 17, including every non-event mission played through the interface |
 | Mission fairness | On about 92,000 fresh random markets, the disciplined plan missed three stars 3 times, and reckless play never passed |
 | Live prices | Binance and Coinbase returned all eight assets on six timeframes; CoinGecko returned market values |
 

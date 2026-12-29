@@ -1,0 +1,9 @@
+// Guest mode: the full service on this device. Progress is saved in this browser only and never competes with accounts.
+import { createService } from '../server/service.js'; import { localStore } from '../server/store-local.js'; import { envFor } from '../core/market.js'; import { rng } from '../core/rng.js';
+export function createGuest(key, rpc) {
+  let last = null; const ID = '00000000-0000-4000-8000-000000000001', uuid = () => crypto.randomUUID?.() || rng(Math.random() + '|' + performance.now()).hex(32).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5');
+  const store = localStore({ load: () => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }, save: db => { try { localStorage.setItem(key, JSON.stringify(db)); } catch { /* storage full or blocked: the session continues in memory */ } } }), salt = localStorage.getItem(key + '.salt') || uuid(); localStorage.setItem(key + '.salt', salt);
+  const down = () => Object.assign(new Error('Live reference prices are unavailable right now.'), { code: 'LIVE_UNAVAILABLE' });
+  const live = { mode: 'live', async quotes() { try { return last = await rpc('market.quotes'); } catch { return last ? { ...last, stale: true } : { at: null, source: null, stale: true, q: {} }; } }, async candles(sym, tf, from, to = Date.now() / 1000) { try { return Object.assign((await rpc('market.raw', { sym, tf, from: Math.floor(from), to: Math.floor(to) })).candles, { source: 'Live reference' }); } catch { throw down(); } }, caps: async () => null, env: s => ({ ...envFor(s), fundingBps: 1 }) };
+  const { call } = createService({ store, live, uuid, hmac: s => rng(salt + s).hex(40), guest: true }); return async (m, p) => { const cfg = m === 'config' ? await rpc('config').catch(() => null) : null; return cfg ? { ...cfg, guest: true } : JSON.parse(JSON.stringify(await call(m, p, { id: ID }) ?? null)); };
+}

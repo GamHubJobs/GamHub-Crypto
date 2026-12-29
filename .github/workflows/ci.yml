@@ -1,0 +1,23 @@
+name: CI
+on: { push: { branches: [main, 'claude/**'] }, pull_request: {} }
+permissions: { contents: read }
+concurrency: { group: 'ci-${{ github.ref }}', cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy: { fail-fast: false, matrix: { suite: [unit, integration, e2e] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - if: matrix.suite == 'unit'
+        run: npm test && npm run build && npm audit --omit=dev --audit-level=high
+      - if: matrix.suite == 'integration'
+        run: npm run test:integration
+      - if: matrix.suite == 'e2e'
+        run: npm install --no-save playwright && npx playwright install --with-deps chromium && npm run test:e2e
+      - if: failure() && matrix.suite == 'e2e'
+        uses: actions/upload-artifact@v4
+        with: { name: screenshots, path: tests/e2e/shots, retention-days: 7 }

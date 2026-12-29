@@ -30,7 +30,7 @@ function openBell() { const n = state.me.notices; dialog(html`<div class="row sb
 export async function refreshMe() { state.me = await B.call('me'); chrome(); applySettings(); return state.me; }
 export function applySettings() { const s = state.me?.profile.settings || {}; document.documentElement.classList.toggle('calm', !!s.reducedMotion); }
 export const go = h => { if (location.hash === h) route(); else location.hash = h; };
-export function celebrate(list = []) { for (const a of list || []) toast(`Achievement: ${a.name}`, 'win'); }
+export function celebrate(list = []) { const l = list || []; for (const a of l.slice(0, l.length > 3 ? 2 : 3)) toast(`Achievement: ${a.name}`, 'win'); if (l.length > 3) toast(`And ${l.length - 2} more achievements. See Career Paths.`, 'win'); }
 
 let leave = [], seq = 0;
 async function route() {
@@ -47,6 +47,8 @@ async function public_(file, params, my) { const mod = file.includes('verify') ?
 export async function enter() { app.replaceChildren(); await refreshMe(); promoStart(state.cfg?.promo); go('#/home'); if (!state.me.profile.settings.onboarded) (await import('./views/welcome.js')).default(); }
 export async function leaveApp() { await B.signOut(); state.me = null; app.replaceChildren(); go('#/welcome'); }
 B.onAuth((ev) => { if (ev === 'EXPIRED' && state.me) { state.me = null; app.replaceChildren(); toast('Your session ended. Please sign in again.', 'bad'); go('#/login'); } });
+/** Wide tables and code scroll sideways on small screens; make those areas reachable by keyboard. */
+let scan = 0; new MutationObserver(() => { cancelAnimationFrame(scan); scan = requestAnimationFrame(() => { for (const e of document.querySelectorAll('.scroll:not([tabindex]), .codebox:not([tabindex])')) if (e.scrollWidth > e.clientWidth + 1) { e.tabIndex = 0; e.setAttribute('role', 'region'); e.setAttribute('aria-label', `${e.closest('section, .card')?.querySelector('h2, h3')?.textContent || 'Table'}, scrolls sideways`); } }); }).observe(app, { childList: true, subtree: true });
 addEventListener('hashchange', route); addEventListener('unhandledrejection', e => { if (e.reason?.code) { e.preventDefault(); toast(e.reason.message, 'bad'); } }); setInterval(promoTick, 5000);
 setInterval(() => { if (state.me && !document.hidden && state.route?.name !== 'mission') refreshMe().catch(() => {}); }, 90000);
 (async () => { try { state.cfg = await B.rpc('config').catch(() => null); const who = await B.restore(); if (who && !B.recovery()) { await refreshMe(); promoStart(state.cfg?.promo); } } catch (e) { console.error(e); if (e.code !== 'AUTH') toast(e.message, 'bad'); } route(); })();

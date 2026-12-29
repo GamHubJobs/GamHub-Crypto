@@ -54,7 +54,7 @@ export function accountService({ store, sources, now, uuid, config }) {
     }
     fail('BUSY', 'Your account changed while this was being processed. Please try again.', 409);
   }
-  function present(row, set, quotes) { const v = view(row.state, quotes); return { id: row.id, kind: row.kind, version: row.version, mode: row.kind === 'main' ? 'live' : 'sim', data: { at: set.at, source: set.source, stale: !!set.stale && v.assets.length + v.positions.length > 0 }, events: (row.meta.events || []).slice(-12).reverse(), created: row.created_at, ...v }; }
+  function present(row, set, quotes) { const v = view(row.state, quotes); return { id: row.id, kind: row.kind, version: row.version, mode: row.kind === 'main' ? 'live' : 'sim', data: { mode: row.kind === 'main' ? 'live' : 'sim', at: set.at, source: set.source, stale: !!set.stale && v.assets.length + v.positions.length > 0 }, events: (row.meta.events || []).slice(-12).reverse(), created: row.created_at, ...v }; }
   async function reset(user) {
     return store.tx(async t => { const row = await t.one('accounts', { user_id: user, kind: 'practice', status: 'active' }, { lock: true }); if (row) await t.update('accounts', { id: row.id }, { status: 'archived' }); return insertAccount(t, { id: uuid(), user, kind: 'practice', cash: config.practiceCash, now: Math.floor(now()) }); });
   }

@@ -5,7 +5,7 @@ export const C = { up: '#1fae93', dn: '#eb6263', a: '#338ced', b: '#d28e05', c: 
 const fmt = p => ({ type: 'price', precision: dp(p), minMove: 10 ** -dp(p) }), bb = c => { const m = I.sma(c, 20); return m.map((x, i) => (x === null ? null : [x - 2 * I.stdev(c.slice(i - 19, i + 1)), x + 2 * I.stdev(c.slice(i - 19, i + 1))])); };
 export const INDICATORS = { vol: 'Volume', sma20: 'SMA 20', sma50: 'SMA 50', ema50: 'EMA 50', sma200: 'SMA 200', bb: 'Bollinger bands', rsi: 'RSI 14', macd: 'MACD' };
 export function candleChart(el, { type = 'candles', ind = ['vol'], label = 'Price chart', hideDates = false, onPick = null, height } = {}) {
-  el.setAttribute('role', 'img'); el.setAttribute('aria-label', label); if (height) el.style.height = height + 'px';
+  el.setAttribute('role', 'group'); el.setAttribute('aria-label', label); if (height) el.style.height = height + 'px';
   const ch = createChart(el, { autoSize: true, layout: { background: { type: ColorType.Solid, color: 'transparent' }, textColor: C.text, fontFamily: 'Manrope Variable, system-ui, sans-serif', fontSize: 11, panes: { separatorColor: C.line } }, grid: { vertLines: { color: C.grid }, horzLines: { color: C.grid } }, rightPriceScale: { borderColor: C.line }, timeScale: { borderColor: C.line, timeVisible: true, visible: !hideDates }, crosshair: { mode: 0 }, localization: { locale: 'en-GB' }, handleScale: { axisPressedMouseMove: true } });
   let main, extra = [], lines = [], marks = null, data = [], T = type, N = ind;
   function build() {

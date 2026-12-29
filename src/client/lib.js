@@ -33,6 +33,8 @@ export const delta = (x, f = spct) => html`<span class="${x > 0 ? 'up' : x < 0 ?
 export const when = t => new Date(typeof t === 'number' ? t * 1000 : t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 export const day = t => new Date(typeof t === 'number' ? t * 1000 : t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 export const ago = t => { const s = Math.max(0, Date.now() / 1000 - (typeof t === 'number' ? t : Date.parse(t) / 1000)); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
+/** Bar length: 3600 becomes "1h". */
+export const barLen = s => (typeof s !== 'number' ? s : s >= 86400 ? `${s / 86400}d` : s >= 3600 ? `${s / 3600}h` : `${s / 60}m`);
 export const left = t => { const s = Math.max(0, t - Date.now() / 1000); return s < 3600 ? `${Math.ceil(s / 60)} min` : s < 172800 ? `${Math.floor(s / 3600)} h` : `${Math.floor(s / 86400)} days`; };
 export const short = a => (a && a.length > 20 ? `${a.slice(0, a.startsWith('sim:') ? 12 : 8)}…${a.slice(-6)}` : a);
 

@@ -6,6 +6,8 @@ import { buildBook, walk } from './book.js';
 import * as F from './futures.js';
 import { rng } from './rng.js';
 
+/** Prices in event text: enough digits for the size of the price, no more. */
+const say = px => { const n = num(px); return n.toLocaleString('en-US', n >= 10 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumSignificantDigits: 5 }); };
 export const DEFAULTS = { spotTaker: 10, spotMaker: 8, futTaker: 5.5, futMaker: 2, maxLeverage: 20, fundingBps: 1, minOrderUsd: 5 };
 export const FUNDING_SECS = 28800, DAY = 86400;
 export const NETWORK_FEES = { // simulated fee in the asset itself and confirmation time in seconds
@@ -262,7 +264,7 @@ export function open(state, ctx) {
     addNum('fees', fee); recordClose(pnl - fee);
     fills.push({ id: id('T'), time: st.time, market: 'futures', sym: p.sym, side: p.side === 'long' ? 'close-long' : 'close-short', qty: s(qty), price: s(px), fee: s(fee), pnl: s(pnl - fee), type: reason, leverage: p.leverage });
     if (part) delete st.positions[p.sym]; else { p.qty = s(all - qty); p.margin = s(d(p.margin) - margin); }
-    event(reason, `${p.sym} ${p.side} ${part ? 'closed' : 'reduced'} at $${num(px).toLocaleString('en-US', { maximumFractionDigits: 6 })} (${reason.replace('_', ' ')}): ${num(pnl - fee) >= 0 ? '+' : '-'}$${Math.abs(num(pnl - fee)).toFixed(2)} after fees.`, { sym: p.sym, pnl: num(pnl - fee) });
+    event(reason, `${p.sym} ${p.side} ${part ? 'closed' : 'reduced'} at $${say(px)} (${reason.replace('_', ' ')}): ${num(pnl - fee) >= 0 ? '+' : '-'}$${Math.abs(num(pnl - fee)).toFixed(2)} after fees.`, { sym: p.sym, pnl: num(pnl - fee) });
   }
   function liquidate(p, px) {
     const qty = d(p.qty), margin = d(p.margin), lossAtPx = max(0n, -F.upnl(p.side, qty, d(p.entry), px));
@@ -341,7 +343,7 @@ export function open(state, ctx) {
           settleSpot(ord, ord.side, q, cost, true, 'hold');
           ord.hold = s(max(0n, d(ord.hold) - (ord.side === 'buy' ? cost + bps(cost, cfg.spotMaker, 'up') : q)));
           ord.filled = s(d(ord.filled) + q); ord.avg = s(px);
-          event('fill', `Limit ${ord.side} ${q === left ? 'filled' : 'partially filled'}: ${s(q)} ${sym} at $${num(px)}.`);
+          event('fill', `Limit ${ord.side} ${q === left ? 'filled' : 'partially filled'}: ${s(q)} ${sym} at $${say(px)}.`);
           if (q === left) { finish(ord, 'filled'); if (ord.side === 'buy' && (ord.sl || ord.tp)) { ctx.quotes[sym] = near(sym, s(px)); try { protect(sym, min(d(ord.qty), bal('wallet:' + sym)), ord.sl ? d(ord.sl) : null, ord.tp ? d(ord.tp) : null); } catch (e) { if (!(e instanceof SimError)) throw e; } ctx.quotes[sym] = near(sym, s(c)); } }
           continue;
         }
@@ -355,7 +357,7 @@ export function open(state, ctx) {
         if (hitSl || hitTp) {
           const px = hitSl ? slip(min(sl, o), 'sell') : max(tp, o), r = settleSpot({ ...ord, type: hitSl ? 'stop_loss' : 'take_profit' }, 'sell', left, mul(left, px, 'down'), !hitSl, 'hold');
           ord.hold = '0'; ord.filled = ord.qty; ord.avg = s(px); finish(ord, 'filled');
-          event(hitSl ? 'stop_loss' : 'take_profit', `${sym} ${hitSl ? 'stop-loss' : 'take-profit'} executed at $${num(px).toLocaleString('en-US', { maximumFractionDigits: 6 })}: ${num(r.pnl) >= 0 ? '+' : '-'}$${Math.abs(num(r.pnl)).toFixed(2)}.${hitSl && o < sl ? ' Price gapped below your stop, so the fill was worse than the stop price.' : ''}`, { sym, pnl: num(r.pnl) });
+          event(hitSl ? 'stop_loss' : 'take_profit', `${sym} ${hitSl ? 'stop-loss' : 'take-profit'} executed at $${say(px)}: ${num(r.pnl) >= 0 ? '+' : '-'}$${Math.abs(num(r.pnl)).toFixed(2)}.${hitSl && o < sl ? ' Price gapped below your stop, so the fill was worse than the stop price.' : ''}`, { sym, pnl: num(r.pnl) });
         }
       }
       const p = st.positions[sym]?.opened > k.t ? null : st.positions[sym];

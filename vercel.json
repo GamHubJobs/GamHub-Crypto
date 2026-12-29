@@ -3,6 +3,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "framework": null,
+  "regions": ["fra1"],
   "functions": { "api/*.js": { "maxDuration": 60, "memory": 1024, "includeFiles": "data/historical/*.json" } },
   "headers": [
     { "source": "/(.*)", "headers": [

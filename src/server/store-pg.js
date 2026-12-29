@@ -13,7 +13,7 @@ function cond(where, args) {
 }
 const order = o => (o ? ' order by ' + o.split(',').map(p => { const [c, d] = p.trim().split(' '); return id(c) + (d === 'desc' ? ' desc nulls last' : ''); }).join(', ') : '');
 export function pgStore(connectionString, { max = 5, ssl } = {}) {
-  const pool = new pg.Pool({ connectionString, max, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, statement_timeout: 15000, types, ssl });
+  const pool = new pg.Pool({ connectionString, max, idleTimeoutMillis: 10000, connectionTimeoutMillis: 8000, types, ssl });
   pool.on('error', e => console.error('pg pool', e.message));
   const api = c => {
     const q = (text, args) => c.query(text, args);
@@ -42,9 +42,10 @@ export function pgStore(connectionString, { max = 5, ssl } = {}) {
   };
   return {
     pool,
+    /** Settings are per transaction: Supabase's transaction pooler does not keep connection-wide ones. */
     async tx(fn) {
       const c = await pool.connect(); let broken;
-      try { await c.query('begin; set local search_path = crypto_sim, public'); const r = await fn(api(c)); await c.query('commit'); return r; }
+      try { await c.query("begin; set local search_path = crypto_sim, public; set local statement_timeout = '15s'"); const r = await fn(api(c)); await c.query('commit'); return r; }
       catch (e) { try { await c.query('rollback'); } catch (x) { broken = x; } throw e; } finally { c.release(broken); }
     },
     end: () => pool.end(),

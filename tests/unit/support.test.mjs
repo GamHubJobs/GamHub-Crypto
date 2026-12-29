@@ -72,3 +72,11 @@ test('a margin alert appears when a position nears liquidation, not when it open
   const at = (leverage, liqDistance) => String(holdings({ assets: [], orders: [], positions: [{ sym: 'BTC', side: 'long', leverage, mode: 'isolated', notional: 1000, entry: '60000', mark: 60000, liq: 57000, liqDistance, upnl: 0, roe: 0 }] }));
   for (const [lev, open, near] of [[20, 0.045, 0.02], [10, 0.095, 0.04], [2, 0.49, 0.2]]) { assert.doesNotMatch(at(lev, open), /close to liquidation/); assert.match(at(lev, near), /role="alert"[^]*close to liquidation/); }
 });
+
+test('database TLS: Supabase hosts verify against the bundled certificate, look-alikes do not', async () => {
+  const { sslFor, SUPABASE_CA } = await import('../../src/server/db-ssl.js'), { X509Certificate } = await import('node:crypto'), at = (h, env = {}) => sslFor(`postgresql://postgres.ref:pw@${h}/postgres`, env);
+  const cert = new X509Certificate(SUPABASE_CA); assert.match(cert.subject, /Supabase Root 2021 CA/); assert.ok(cert.ca && new Date(cert.validTo) > new Date('2031-01-01'));
+  for (const h of ['aws-0-eu-central-1.pooler.supabase.com:6543', 'db.ref.supabase.co:5432']) assert.deepEqual(at(h), { rejectUnauthorized: true, ca: SUPABASE_CA });
+  for (const h of ['db.example.com', 'supabase.com.example.org', 'evilsupabase.com']) assert.deepEqual(at(h), { rejectUnauthorized: true });
+  assert.equal(at('db.ref.supabase.co', { PGSSL_CA: 'a\\nb' }).ca, 'a\nb'); assert.equal(at('localhost:5432'), false); assert.equal(at('localhost.example.com').rejectUnauthorized, true);
+});

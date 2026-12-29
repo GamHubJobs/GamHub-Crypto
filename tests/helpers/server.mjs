@@ -1,11 +1,15 @@
 // Builds the real application against a real PostgreSQL database, with a controllable clock and mocked price providers.
 import http from 'node:http'; import pg from 'pg'; import { randomUUID } from 'node:crypto';
 import { buildApp, rpcHandler } from '../../src/server/http.js'; import { mockAuth } from '../../scripts/mock-auth.mjs'; import { SimMarket } from '../../src/core/market.js'; import { simSource, liveMarket, cleanCandles } from '../../src/server/market.js'; import { verifier } from '../../src/server/auth.js';
+/** A "live" provider for tests: deterministic prices, no network, and a switch to simulate an outage. */
+export function fixtureLive(now, clock) {
+  const ref = simSource(new SimMarket('reference-fixture'), now), wrap = f => async (...a) => { if (clock.down) throw new Error('provider down'); return f(...a); };
+  return liveMarket({ now, order: ['fix'], fetch: async () => { throw new Error('no network in tests'); }, src: { fix: { name: 'Test fixture', quotes: wrap(async () => (await ref.quotes()).q), candles: wrap(async (_g, s, tf, a, b) => cleanCandles(await ref.candles(s, tf, a, b), 1, now())) } } });
+}
 export async function boot({ ai } = {}) {
   const url = process.env.DATABASE_URL, pool = new pg.Pool({ connectionString: url, max: 4 }), clock = { skew: 0, down: false, bump: 0 }, now = () => Date.now() / 1000 + clock.skew;
   const srv = http.createServer((q, s) => (q.url.startsWith('/auth/') ? auth.handle(q, s) : rpc(q, s))); await new Promise(r => srv.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${srv.address().port}`, auth = mockAuth({ pool, issuer: base + '/auth/v1' });
-  const ref = simSource(new SimMarket('reference-fixture'), now), wrap = f => async (...a) => { if (clock.down) throw new Error('provider down'); return f(...a); };
-  const live = liveMarket({ now, order: ['fix'], fetch: async () => { throw new Error('no network in tests'); }, src: { fix: { name: 'Test fixture', quotes: wrap(async () => (await ref.quotes()).q), candles: wrap(async (_g, s, tf, a, b) => cleanCandles(await ref.candles(s, tf, a, b), 1, now())) } } });
+  const live = fixtureLive(now, clock);
   const env = { DATABASE_URL: url, SUPABASE_URL: base, APP_SECRET: 'test-secret-'.repeat(4), AI_KEY_ENCRYPTION_SECRET: 'k'.repeat(40) }, built = buildApp(env, { live, verify: verifier({ url: base, now: () => Date.now() / 1000 }), aiClient: ai, service: { now, config: { limits: { rpc: 1e6, order: 1e6, start: 1e6, mentor: 5, public: 1e6 } } } }); if (built.missing) throw new Error(built.missing.join());
   const rpc = rpcHandler(built, env);
   const raw = (m, p, token, headers = {}) => fetch(base + '/api/rpc', { method: 'POST', headers: { 'content-type': 'application/json', ...(token && { authorization: 'Bearer ' + token }), ...headers }, body: JSON.stringify({ m, p }) });

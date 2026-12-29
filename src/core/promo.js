@@ -7,7 +7,7 @@ export const PROMO_DEFAULTS = {
     telegram: { enabled: true, url: '', cooldownHours: 168, headline: 'Learn alongside other people', body: 'Join the GamHub community on Telegram.', points: ['Talk through missions and simulated trades', 'Learning resources and study groups', 'Announcements and platform updates', 'Market discussion, for education only'], cta: 'Join Telegram Community', disclosure: 'Opens Telegram in a new tab. Admins will never message you first, ask for a recovery phrase, or ask for money.' },
   },
 };
-const HOSTS = { bybit: /(^|\.)bybit(global)?\.[a-z.]{2,8}$/, telegram: /(^|\.)(t\.me|telegram\.(me|org|dog))$/ };
+const HOSTS = { bybit: /(^|\.)(bybit|bybitglobal)\.(com|eu|nl|kz|ae|ge|com\.tr|com\.hk)$/, telegram: /(^|\.)(t\.me|telegram\.(me|org|dog))$/ };
 /** Only https links on the expected host are accepted, so a mis-edited config cannot send people elsewhere. */
 export function validPromoUrl(id, url) { try { const u = new URL(url); return u.protocol === 'https:' && !u.username && HOSTS[id].test(u.hostname); } catch { return false; } }
 export const mergePromo = (base, over = {}) => ({ ...base, ...over, items: Object.fromEntries(Object.entries(base.items).map(([k, v]) => [k, { ...v, ...(over.items?.[k] || {}) }])) });

@@ -66,15 +66,14 @@ Version 1.0.0, 29 December 2026. This compares the product with the original bri
 
 | Area | Blocked by |
 |---|---|
-| Pushing to GitHub from the build session | The Claude GitHub App has no access to this repository |
 | Tests in Safari and Firefox, and on real phones | Not available in the build environment |
 
 ## Test results
 
 | Check | Result |
 |---|---|
-| Unit tests | 46 of 46 |
-| Integration tests, real PostgreSQL | 20 of 20 |
+| Unit tests | 47 of 47 |
+| Integration tests, real PostgreSQL | 21 of 21 |
 | Browser tests | 16 of 16, including every non-event mission played through the interface |
 | Mission fairness | On about 92,000 fresh random markets, the disciplined plan missed three stars 3 times, and reckless play never passed |
 | Live prices | Binance and Coinbase returned all eight assets on six timeframes; CoinGecko returned market values |
@@ -91,8 +90,8 @@ Version 1.0.0, 29 December 2026. This compares the product with the original bri
 
 ## Remaining work, in order
 
-1. Give the Claude GitHub App access, or move the code yourself, so the work is stored outside the build session.
-2. Create separate preview and production Supabase projects, then follow [Deployment](DEPLOYMENT.md).
+1. Finish the preview: the Supabase test project exists with the schema applied; the Vercel project does not exist yet. Follow [Deployment](DEPLOYMENT.md), then create a separate Supabase project for production.
+2. Connect an email provider so that people outside your Supabase organization can sign up.
 3. Add the two pop-up links and the security contact.
 4. Have someone else review sign-in, ledger and access rules.
 5. Test on real phones, Safari and Firefox, and with a screen reader.

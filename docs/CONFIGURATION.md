@@ -8,11 +8,11 @@
 | `SUPABASE_URL` | Server and build | Checks tokens and signs users in |
 | `SUPABASE_ANON_KEY` | Build | Public browser key. The build refuses a service-role key |
 | `APP_SECRET` | Server | 32+ random characters. Keep it stable |
-| `PGSSL_CA` | Server | Supabase's database certificate |
 | `SUPABASE_JWT_SECRET` | Older projects | Only if tokens are still signed with the shared secret |
 | `AI_KEY_ENCRYPTION_SECRET` | Optional | Turns on the AI mentor. 32+ random characters |
 | `BYBIT_AFFILIATE_URL` | Optional | **Placeholder: you supply it** |
 | `TELEGRAM_COMMUNITY_URL` | Optional | **Placeholder: you supply it** |
+| `PGSSL_CA` | Optional | Database certificate. Supabase's is built in, so set this only for another host |
 | `GUEST_MODE` | Optional | `off` removes guest mode |
 | `PG_POOL_MAX`, `LOG_REQUESTS` | Optional | Connections per instance; request timing logs |
 

@@ -1,9 +1,8 @@
 // HTTP entry point shared by the Vercel function and the local server.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
-import { AppError } from './errors.js'; import { createService } from './service.js'; import { pgStore } from './store-pg.js'; import { liveMarket } from './market.js'; import { verifier } from './auth.js'; import { mentorModule } from './mentor.js';
+import { AppError } from './errors.js'; import { createService } from './service.js'; import { pgStore } from './store-pg.js'; import { liveMarket } from './market.js'; import { verifier } from './auth.js'; import { mentorModule } from './mentor.js'; import { sslFor } from './db-ssl.js';
 const MAX = 200_000;
 async function body(req) { if (req.body !== undefined) { const b = req.body; return Buffer.isBuffer(b) ? JSON.parse(b.toString('utf8') || '{}') : typeof b === 'string' ? JSON.parse(b || '{}') : b || {}; } const parts = []; let n = 0; for await (const c of req) { n += c.length; if (n > MAX) throw new AppError('TOO_LARGE', 'Request is too large.', 413); parts.push(c); } return JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); }
-export const sslFor = (url, env) => (/@(localhost|127\.0\.0\.1)/.test(url) || env.PGSSL === 'off' ? false : { rejectUnauthorized: env.PGSSL_VERIFY !== 'off', ...(env.PGSSL_CA && { ca: env.PGSSL_CA.replace(/\\n/g, '\n') }) });
 export function buildApp(env = process.env, over = {}) {
   const missing = ['DATABASE_URL', 'SUPABASE_URL', 'APP_SECRET'].filter(k => !env[k]); if (missing.length) return { missing };
   if (env.APP_SECRET.length < 32) return { missing: ['APP_SECRET (at least 32 characters)'] };

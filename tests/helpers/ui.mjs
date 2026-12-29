@@ -39,7 +39,9 @@ export function uiPlayer(p, { pool, defs, userId }) {
     }
     throw new Error('No interface driver for step ' + s.k);
   }
-  const seen = {}; p.on('response', async r => { if (!r.url().endsWith('/api/rpc')) return; const d = r.request().postData() || ''; if (/mission\.(start|act)/.test(d)) { const j = await r.json().catch(() => null); if (j?.data?.view) seen.view = j.data.view.step; } }); const view = async () => { await p.waitForTimeout(20); return seen.view; };
+  const seen = {}; p.on('response', r => { if (r.url().endsWith('/api/rpc') && /mission\.(start|act)/.test(r.request().postData() || '')) seen.reading = r.json().then(j => { if (j?.data?.view) seen.view = j.data.view.step; }, () => {}); });
+  /** What the last mission reply showed. Waits for that reply to be read, so a decision never uses an older account. */
+  const view = async () => { await seen.reading; return seen.view; };
   /** Open a mission and play it to the result screen. Returns the result text. */
   return async function play(id, { context, onStep } = {}) {
     const def = defs.find(d => d.id === id); if (/#\/mission\//.test(p.url())) { await p.goto(p.url().split('#')[0] + '#/home'); await p.waitForSelector(main + 'h1:not(.play h1)'); } const started = p.waitForResponse(x => /mission\.start/.test(x.request().postData() || '')); await p.goto(p.url().split('#')[0] + '#/mission/' + id + (context ? '?context=' + encodeURIComponent(context) : '')); await started; await p.waitForSelector(`${main}.play .steps`);
